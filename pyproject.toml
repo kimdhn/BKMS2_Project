@@ -13,6 +13,7 @@ dependencies = [
   "scipy",
   "torch",
   "faiss-cpu",
+  "tqdm",
 ]
 
 [project.optional-dependencies]

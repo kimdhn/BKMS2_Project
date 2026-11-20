@@ -25,6 +25,7 @@ conda activate bkms
 |----------|---------|
 | `scripts/pilot_check.py <data>` | BPR 학습·임베딩 저장, HR@10, HNSW vs exact |
 | `scripts/pilot_pagination.py <data>` | 연속 추천 파일럿: 캐시 vs 페이지별 재검색 |
+| `scripts/rq2_geometry.py [data] [--users N]` | RQ2: inner product vs L2 HNSW, efSearch sweep, 20페이지 |
 
 ## 데이터 (git 제외)
 
@@ -34,5 +35,9 @@ conda activate bkms
 | `data/embeddings/<data>_bpr64_s42_e20_{U,V}.npy` | BPR 임베딩 (64 + bias = 65차원). `pilot_check.py`가 만든다 |
 
 **macOS:** torch와 faiss를 한 프로세스에서 같이 쓰면 segfault나 멈춤이 생긴다. 학습과 검색은 다른 프로세스에서 돌린다.
+
+## 결과
+
+원자료(실험 출력)는 `outputs/<run>/`(git 제외), RQ별 가설·평가 로그와 결론에 쓰는 요약 수치는 [results/rq_log.md](results/rq_log.md).
 
 `etc/`: 이전 제안서(A/B/C), 예전 파일럿, 쓰지 않는 데이터. 참고용.

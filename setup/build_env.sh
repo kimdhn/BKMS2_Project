@@ -3,5 +3,5 @@
 # 사용: bash setup/build_env.sh   (repo 루트에서)
 set -euo pipefail
 conda create -y -n bkms python=3.11
-conda run -n bkms pip install -e ".[dev]" matplotlib ipykernel
-conda run -n bkms pip freeze > setup/requirements.lock
+conda run --live-stream -n bkms pip install -e ".[dev]" matplotlib ipykernel
+conda run --live-stream -n bkms pip freeze > setup/requirements.lock

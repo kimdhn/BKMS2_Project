@@ -32,7 +32,7 @@ class Data:
         return self.X.indices[self.X.indptr[u]:self.X.indptr[u + 1]]
 
 
-def load(category, data_dir="data/5core", emb_tag="bpr64_s42_e20"):
+def load(category, data_dir="data/5core", emb_tag="bpr64_adam_s42"):
     d = {s: pd.read_json(f"{data_dir}/{category}.{s}.jsonl", lines=True) for s in ["train", "valid", "test"]}
     fit = pd.concat([d["train"], d["valid"]])
     user_ids = pd.Index(fit.user_id.unique()); item_ids = pd.Index(fit.parent_asin.unique())

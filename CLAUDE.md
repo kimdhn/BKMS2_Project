@@ -9,8 +9,9 @@ BKMS2 텀 프로젝트. Multi-Page Recommendation Retrieval: 이미 보여준 �
 
 ## 구조
 
-- `scripts/` 진입점, `src/recvec/` 라이브러리 (비어 있음), `setup/`, `docs/proposal.pdf`
+- `scripts/` 진입점, `src/recvec/` 라이브러리 (`session.py`: 세션 실행 공통 base), `setup/`, `docs/proposal.pdf`
 - `data/` (5core, embeddings), `outputs/<run>/`, `logs/`, `scratch/<user>/`: git 제외
+- `results/`: RQ별 가설·평가 로그와 결론에 쓰는 요약 수치 (`results/rq_log.md`). git 추적
 - `etc/`: 지금 방향과 무관한 이전 자료. 새 작업에서 참조하지 않는다
 
 ## 규칙
@@ -19,5 +20,5 @@ BKMS2 텀 프로젝트. Multi-Page Recommendation Retrieval: 이미 보여준 �
 - env는 `bkms`. **torch와 faiss를 한 프로세스에서 같이 쓰지 않는다** (macOS에서 segfault/멈춤).
 - latency는 단일 스레드, 쿼리 하나씩. ANN은 같은 임베딩·같은 제외 집합의 exact 결과와 비교한다.
 - 비교되는 실험은 한 축만 다르다. 같은 품질에서 비교한다.
-- 결과는 `outputs/<run>/`에만. 루트에 파일을 두지 않는다.
+- 원자료(실험 출력)는 `outputs/<run>/`에만, 결론에 쓰는 요약 수치와 가설 로그는 `results/`에. 루트에 파일을 두지 않는다.
 - 이름은 snake_case. `_final`, `_new`, `_v2` 금지.
