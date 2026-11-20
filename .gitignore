@@ -1,0 +1,30 @@
+# 비밀 정보
+.env
+
+# 데이터, 결과물, 로그 (폴더만 추적)
+data/*
+outputs/*
+logs/*
+!data/.gitkeep
+!outputs/.gitkeep
+!logs/.gitkeep
+
+# 개인 작업 공간
+scratch/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# 편집기, OS
+.vscode/
+.idea/
+.venv/
+.DS_Store
+
+# etc/ 안의 데이터와 결과물
+etc/data/
+etc/outputs/
