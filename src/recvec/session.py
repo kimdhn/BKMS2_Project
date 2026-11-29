@@ -129,6 +129,22 @@ def page_metrics(delivered, truth, test_item):
     return over, cum, hr
 
 
+def page_scores(delivered, truth, V, q):
+    """Per page r: mean exact score q.v of delivered items and of the current-state truth (same truth as page_metrics).
+    Kept as two columns so the ratio is taken after averaging over users. nan for an empty page."""
+    pages = len(delivered) // PAGE
+    got, ideal_ = np.full(pages, np.nan), np.zeros(pages)
+    shown = set()
+    for p in range(pages):
+        page = delivered[p * PAGE:(p + 1) * PAGE]; page = page[page >= 0]
+        cur = [i for i in truth[:PAGE * (p + 1)] if i not in shown][:PAGE]
+        if len(page):
+            got[p] = (V[page] @ q).mean()
+        ideal_[p] = (V[cur] @ q).mean()
+        shown.update(page.tolist())
+    return got, ideal_
+
+
 if __name__ == "__main__":
     import sys
     cat = sys.argv[1] if len(sys.argv) > 1 else "Video_Games"

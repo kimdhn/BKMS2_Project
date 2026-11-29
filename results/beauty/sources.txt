@@ -1,0 +1,4 @@
+source runs (outputs/<jobid>/)
+E0 train_bpr: 296386
+E1 rq2_geometry: 296387
+cost_at_quality: 296387/quality_{0.95,0.99}

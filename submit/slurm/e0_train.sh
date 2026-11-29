@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# BPR 학습 (카테고리 하나): lr 튜닝 → train+valid 재학습 → test HR@10, 임베딩 저장
-# 사용: sbatch slurm/train_bpr.sh <Category>   (repo 루트에서)
-#SBATCH --job-name=train_bpr
+# E0 BPR 학습 (카테고리 하나): lr × reg 튜닝 → train+valid 재학습 → test HR@10, 임베딩 저장. GPU 필요
+# 사용: sbatch submit/slurm/e0_train.sh <Category>   (repo 루트에서). Slurm 없이: bash submit/bash/e0_train.sh <Category>
+#SBATCH --job-name=e0_train
 #SBATCH --partition=gpu
 #SBATCH --nodelist=n02
 #SBATCH --gres=gpu:1
@@ -16,9 +16,7 @@ set -euo pipefail
 : "${SLURM_SUBMIT_DIR:?}"
 
 cd "$SLURM_SUBMIT_DIR"
+source setup/env.sh
 
-source /data9/dohoonkim/miniconda3/etc/profile.d/conda.sh
-conda activate "${ENV_NAME:-bkms}"
-
-CATEGORY="${1:?usage: sbatch slurm/train_bpr.sh <Category>}"
+CATEGORY="${1:?usage: <script> <Category>}"
 python scripts/train_bpr.py "$CATEGORY" --out "outputs/$SLURM_JOB_ID"

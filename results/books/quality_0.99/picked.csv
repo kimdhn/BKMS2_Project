@@ -1,0 +1,3 @@
+geometry,prefetch,ef,quality,strategy
+exact,1,0,0.9999975,exact_B1
+exact,20,0,0.9999975,exact_B20

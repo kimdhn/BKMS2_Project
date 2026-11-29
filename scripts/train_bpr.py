@@ -1,7 +1,7 @@
-"""BPR on GPU, per category: tune lr on valid, refit on train+valid, test HR@10, save embeddings.
+"""BPR on GPU, per category: tune lr x reg on valid, refit on train+valid, test HR@10, save embeddings.
 
 usage: python scripts/train_bpr.py <category> [--out outputs/<jobid>]
-Model, loss, reg, optimizer and init follow etc/Tutorial_RecSys_VectorSearch.ipynb (Step 3).
+Model, loss form, optimizer and init follow etc/Tutorial_RecSys_VectorSearch.ipynb (Step 3); reg value is tuned.
 Id mapping matches recvec.session.load. torch only: no faiss in this process.
 """
 import argparse, os, sys
@@ -10,9 +10,10 @@ import pandas as pd
 import torch
 from tqdm import tqdm
 
-DIM, REG, BATCH, SEED, K = 64, 0.05, 2048, 42, 10
-LRS = [0.001, 0.005, 0.01]
-EVAL_EVERY, PATIENCE, MAX_EPOCHS = 2, 3, 50
+DIM, BATCH, SEED, K = 64, 8192, 42, 10   # larger batch + lower lr: Beauty overfit within 1-2 epochs at 2048 / lr 1e-3
+LRS = [0.0001, 0.0005]
+REGS = [0.001, 0.01, 0.05]
+EVAL_EVERY, PATIENCE, MAX_EPOCHS = 1, 3, 50
 TAG = "bpr64_adam_s42"
 
 ap = argparse.ArgumentParser()
@@ -29,7 +30,7 @@ print(f"torch {torch.__version__} (cuda {torch.version.cuda}) | {torch.cuda.get_
 
 with open(f"{args.out}/config.yml", "w") as f:
     f.write(f"# BPR (notebook model, Adam) on {args.category}: tune lr on valid, refit train+valid, test HR@{K}\n"
-            f"category: {args.category}\nmodel: bpr, dim {DIM} + item bias\nreg: {REG}\noptimizer: adam\n"
+            f"category: {args.category}\nmodel: bpr, dim {DIM} + item bias\nregs: {REGS}\noptimizer: adam\n"
             f"batch: {BATCH}\nlrs: {LRS}\nearly_stopping: {{eval_every: {EVAL_EVERY}, patience: {PATIENCE}, "
             f"max_epochs: {MAX_EPOCHS}}}\nseed: {SEED}\nembeddings: {emb}_{{U,V}}.npy\n")
 
@@ -82,9 +83,8 @@ def vectors(model):
 
 
 @torch.no_grad()
-def hit_rate(model, target, seen):
-    """HR@K of the held-out item over all items, excluding `seen` items; exact full ranking."""
-    U, V = vectors(model)
+def hit_rate(U, V, target, seen):
+    """HR@K of the held-out item over all items by score U @ V.T, excluding `seen` items; exact full ranking."""
     (tu, ti), (_, crow, col) = target, seen
     chunk = max(1, 2 ** 29 // n_items)
     hits = 0
@@ -99,9 +99,9 @@ def hit_rate(model, target, seen):
     return hits / len(tu)
 
 
-def train_bpr(data, seen, lr, epochs, eval_target=None, eval_seen=None):
+def train_bpr(data, seen, lr, reg, epochs, eval_target=None, eval_seen=None):
     """Notebook train_bpr on GPU. With eval_target: early stopping on HR@K every EVAL_EVERY epochs.
-    Returns model, curve rows (epoch, loss, hr), best epoch, best hr."""
+    Returns model, curve rows (epoch, bpr_loss, reg_loss, hr, user/item norm, bias mean/std), best epoch, best hr."""
     torch.manual_seed(SEED)
     model = BPR().to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
@@ -117,9 +117,9 @@ def train_bpr(data, seen, lr, epochs, eval_target=None, eval_seen=None):
                 return j
             j[bad_] = torch.randint(0, n_items, (int(bad_.sum()),), device=dev)
 
-    bar = tqdm(range(1, epochs + 1), desc=f"lr={lr}", mininterval=0.1 if sys.stderr.isatty() else 30)
+    bar = tqdm(range(1, epochs + 1), desc=f"lr={lr} reg={reg}", mininterval=0.1 if sys.stderr.isatty() else 30)
     for ep in bar:
-        order, total = torch.randperm(n, device=dev), 0.0
+        order, tot_bpr, tot_reg = torch.randperm(n, device=dev), 0.0, 0.0
         for s in range(0, n, BATCH):
             idx = order[s:s + BATCH]
             u, i = tu[idx], ti[idx]
@@ -127,18 +127,23 @@ def train_bpr(data, seen, lr, epochs, eval_target=None, eval_seen=None):
             x = model.score(u, i) - model.score(u, j)
             l2 = (model.user(u) ** 2).sum() + (model.item(i) ** 2).sum() + (model.item(j) ** 2).sum() \
                  + (model.bias(i) ** 2).sum() + (model.bias(j) ** 2).sum()
-            loss = -torch.nn.functional.logsigmoid(x).mean() + REG * l2 / len(idx)
+            bpr, pen = -torch.nn.functional.logsigmoid(x).mean(), reg * l2 / len(idx)
+            loss = bpr + pen
             opt.zero_grad(); loss.backward(); opt.step()
-            total += loss.detach() * len(idx)
-        loss_ep, hr = total.item() / n, np.nan
+            tot_bpr += bpr.detach() * len(idx); tot_reg += pen.detach() * len(idx)
+        loss_ep, reg_ep, hr = tot_bpr.item() / n, tot_reg.item() / n, np.nan
+        with torch.no_grad():                           # collapse check: norms go to 0
+            norms = (model.user.weight.norm(dim=1).mean().item(), model.item.weight.norm(dim=1).mean().item(),
+                     model.bias.weight.mean().item(), model.bias.weight.std().item())
         if eval_target is not None and ep % EVAL_EVERY == 0:
-            hr = hit_rate(model, eval_target, eval_seen)
+            hr = hit_rate(*vectors(model), eval_target, eval_seen)
             if hr > best:
                 best, best_ep, bad = hr, ep, 0
             else:
                 bad += 1
-        curve.append((ep, loss_ep, hr))
-        bar.set_postfix(loss=f"{loss_ep:.4f}", hr=f"{hr:.4f}", best=f"{best:.4f}@{best_ep}", patience=PATIENCE - bad)
+        curve.append((ep, loss_ep, reg_ep, hr, *norms))
+        bar.set_postfix(bpr=f"{loss_ep:.4f}", reg=f"{reg_ep:.4f}", hr=f"{hr:.4f}", best=f"{best:.4f}@{best_ep}",
+                        patience=PATIENCE - bad)
         if bad >= PATIENCE:
             tqdm.write(f"   early stop at epoch {ep}: best HR@{K} {best:.4f} at epoch {best_ep}")
             break
@@ -146,26 +151,35 @@ def train_bpr(data, seen, lr, epochs, eval_target=None, eval_seen=None):
     return model, curve, best_ep, best
 
 
-# ---------- 1. tune lr: train -> valid ----------
+# ---------- 1. tune lr x reg: train -> valid ----------
 seen_train = seen_index(*train)
+pop = torch.bincount(train[1], minlength=n_items).float()       # diagnostic only: BPR should beat popularity
+pop_hr = hit_rate(torch.ones(n_users, 1, device=dev), pop[:, None], valid, seen_train)
+print(f"   popularity valid HR@{K} {pop_hr:.4f} (diagnostic)", flush=True)
 rows, curves = [], []
 for lr in LRS:
-    _, curve, ep, hr = train_bpr(train, seen_train, lr, MAX_EPOCHS, valid, seen_train)
-    rows.append(("tune", lr, ep, hr, np.nan))
-    curves += [(lr, *c) for c in curve]
-    print(f"   lr {lr}: best valid HR@{K} {hr:.4f} at epoch {ep}", flush=True)
-pd.DataFrame(curves, columns=["lr", "epoch", "loss", "valid_hr"]).to_csv(f"{args.out}/curve.csv", index=False)
-best_lr, _, best_ep, best_hr, _ = max(rows, key=lambda r: r[3])
+    for reg in REGS:
+        _, curve, ep, hr = train_bpr(train, seen_train, lr, reg, MAX_EPOCHS, valid, seen_train)
+        rows.append(("tune", lr, reg, ep, hr, np.nan))
+        curves += [(lr, reg, *c) for c in curve]
+        print(f"   lr {lr} reg {reg}: best valid HR@{K} {hr:.4f} at epoch {ep}", flush=True)
+        pd.DataFrame(curves, columns=["lr", "reg", "epoch", "bpr_loss", "reg_loss", "valid_hr", "user_norm",
+                                      "item_norm", "bias_mean", "bias_std"]).to_csv(f"{args.out}/curve.csv", index=False)
+_, best_lr, best_reg, best_ep, best_hr, _ = max(rows, key=lambda r: r[4])
 
 # ---------- 2. refit: train+valid -> test ----------
 seen_full = seen_index(*full)
-model, _, _, _ = train_bpr(full, seen_full, best_lr, best_ep)
-test_hr = hit_rate(model, test, seen_full)
-rows.append(("final", best_lr, best_ep, best_hr, test_hr))
-pd.DataFrame(rows, columns=["stage", "lr", "epochs", "valid_hr", "test_hr"]).to_csv(f"{args.out}/results.csv", index=False)
-print(f"== final: lr {best_lr}, {best_ep} epochs | valid HR@{K} {best_hr:.4f} | test HR@{K} {test_hr:.4f}", flush=True)
+model, _, _, _ = train_bpr(full, seen_full, best_lr, best_reg, best_ep)
+test_hr = hit_rate(*vectors(model), test, seen_full)
+rows.append(("final", best_lr, best_reg, best_ep, best_hr, test_hr))
+pd.DataFrame(rows, columns=["stage", "lr", "reg", "epochs", "valid_hr", "test_hr"]).to_csv(f"{args.out}/results.csv",
+                                                                                         index=False)
+print(f"== final: lr {best_lr}, reg {best_reg}, {best_ep} epochs | valid HR@{K} {best_hr:.4f} | test HR@{K} {test_hr:.4f}", flush=True)
 
 U, V = (x.cpu().numpy().astype(np.float32) for x in vectors(model))
 os.makedirs("data/embeddings", exist_ok=True)
 np.save(emb + "_U.npy", U); np.save(emb + "_V.npy", V)
+os.makedirs(f"{args.out}/checkpoints", exist_ok=True)
+torch.save({"state_dict": model.state_dict(), "lr": best_lr, "reg": best_reg, "epochs": best_ep},
+           f"{args.out}/checkpoints/bpr.pt")
 print("saved", emb, U.shape, V.shape, "|", args.out)
