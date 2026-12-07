@@ -136,7 +136,14 @@ bash submit/bash/run_e3_e4.sh [Category ...]  # 같은 단계를 지금 셸에�
 | E1 | 3분 | 6분 | 10분 |
 | E4 | 1분 미만 | 1분 미만 | 1분 미만 |
 
-E3는 아직 돌리지 않았다.
+E1, E3, E4는 GSDS 클러스터 노드 하나(AMD EPYC 7502)에서도 돌렸고, `results/`의 E1, E3, E4 수치는 그 run의 것이다
+(`results/hardware.md`). 거기서 걸린 시간:
+
+| 단계 | Video_Games | Beauty | Books |
+|------|-------------|--------|-------|
+| E1 | 4분 | 8분 | 14분 |
+| E3 | 13분 | 19분 | 32분 |
+| E4 | 1분 미만 | 1분 미만 | 1분 미만 |
 
 **Legacy.** `scripts/pilot_check.py`, `scripts/pilot_pagination.py`는 프로포절 때의 파일럿이다.
 위 파이프라인에 포함되지 않고, 임베딩을 다른 이름으로 저장한다.
@@ -158,5 +165,5 @@ run마다 `outputs/<jobid>/`에 저장된다.
 `results/`에는 보고서에 쓰는 것만 둔다.
 
 - `results/rq_log.md`: RQ별 가설, 평가, 상태와 수치, 근거 run
-- `results/<category>/`: E0/E1 요약 표, 그림, 비용 표 사본. `sources.txt`에 원본 run
+- `results/<category>/`: E0/E1/E3 요약 표, 그림, 비용 표 사본. `quality_<q>/`는 E1 출력, `e3_quality_<q>/`는 E3 출력의 비용 표. `sources.txt`에 원본 run
 - `results/hardware.md`: 하드웨어와 라이브러리 버전

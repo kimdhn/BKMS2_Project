@@ -140,7 +140,14 @@ Wall time on our node (AMD EPYC 7543, RTX A6000):
 | E1 | 3 min | 6 min | 10 min |
 | E4 | < 1 min | < 1 min | < 1 min |
 
-E3 has not been run yet.
+E1, E3 and E4 were also run on one node of the GSDS cluster (AMD EPYC 7502), and the E1, E3 and E4 numbers in
+`results/` come from those runs (`results/hardware.md`). Wall time there:
+
+| Step | Video_Games | Beauty | Books |
+|------|-------------|--------|-------|
+| E1 | 4 min | 8 min | 14 min |
+| E3 | 13 min | 19 min | 32 min |
+| E4 | < 1 min | < 1 min | < 1 min |
 
 **Legacy.** `scripts/pilot_check.py` and `scripts/pilot_pagination.py` are the pilot runs from the proposal.
 They are not part of the pipeline above and write embeddings under a different name.
@@ -162,5 +169,5 @@ Each run writes to `outputs/<jobid>/`:
 `results/` keeps what the report uses:
 
 - `results/rq_log.md`: hypothesis, evaluation and status for each RQ, with the numbers and the run they came from
-- `results/<category>/`: copies of the E0/E1 summary tables, figures and cost tables, with `sources.txt` naming the runs
+- `results/<category>/`: copies of the E0/E1/E3 summary tables, figures and cost tables (`quality_<q>/` from the E1 run, `e3_quality_<q>/` from the E3 run), with `sources.txt` naming the runs
 - `results/hardware.md`: hardware and library versions
