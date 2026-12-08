@@ -53,7 +53,7 @@ def concat(run, name, **kw):
 
 def qualities(run):
     c = cats(run)[0]
-    return sorted(d[len("quality_"):] for d in os.listdir(f"{run}/{c}") if d.startswith("quality_"))
+    return sorted(d[len("quality_"):] for d in os.listdir(f"{run}/{c}") if d.startswith("quality_") and os.path.isdir(f"{run}/{c}/{d}"))
 
 
 for d in ["rq1_page_depth", "rq2_geometry", "rq3_crossover", "rq4_strategy"] + (["rq5_page_ef"] if args.e5 else []):
