@@ -1,5 +1,0 @@
-geometry,prefetch,ef,quality,strategy
-exact,1,0,0.9999975,exact_B1
-exact,20,0,0.9999975,exact_B20
-l2,1,128,0.9686999999999999,l2_B1
-l2,20,200,0.997845,l2_B20

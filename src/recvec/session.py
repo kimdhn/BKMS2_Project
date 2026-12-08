@@ -85,8 +85,9 @@ def search_excluding(index, q, k, excluded, ef=None):
     return ids[ids >= 0], ms, ndis
 
 
-def run_session(index, q, seen, prefetch, ef=None, pages=PAGES):
+def run_session(index, q, seen, prefetch, ef=None, pages=PAGES, ef_later=None):
     """Serve `pages` pages, refilling `prefetch` pages at a time.
+    The first fetch uses `ef`; refills use `ef_later` if given, else `ef` (E5: cheaper search after the first fetch).
     Returns delivered ids (pages*PAGE, -1 = under-fill), per-page ms and ndis (charged to the page that fetched),
     and peak buffered-but-not-shown items (session memory)."""
     delivered = np.full(pages * PAGE, -1, np.int64)
@@ -95,7 +96,8 @@ def run_session(index, q, seen, prefetch, ef=None, pages=PAGES):
     for p in range(pages):
         if len(buf) < PAGE:
             k = min(prefetch, pages - p) * PAGE
-            ids, ms[p], ndis[p] = search_excluding(index, q, k, np.concatenate([seen, fetched]).astype(np.int64), ef)
+            e = ef if p == 0 or ef_later is None else ef_later
+            ids, ms[p], ndis[p] = search_excluding(index, q, k, np.concatenate([seen, fetched]).astype(np.int64), e)
             fetched += ids.tolist(); buf += ids.tolist()
             peak = max(peak, len(buf) - PAGE)
         page, buf = buf[:PAGE], buf[PAGE:]

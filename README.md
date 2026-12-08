@@ -25,7 +25,7 @@ At the same result quality, which retrieval strategy costs the least over a sess
 | `setup/` | Environment build, data / embedding / model download, conda env name (`env.sh`), `requirements.lock` |
 | `submit/slurm/` | Job scripts for `sbatch` |
 | `submit/bash/` | The same job scripts for a plain shell, one for each file in `submit/slurm/` |
-| `results/` | Hypothesis/evaluation log per RQ, summary tables and figures copied from runs |
+| `results/` | Logs per RQ and for training, summary tables and figures copied from runs, grouped by RQ |
 | `docs/` | Proposal |
 | `data/`, `outputs/`, `logs/` | Data, raw run outputs, job logs. Not tracked by git |
 | `etc/` | Earlier material, not used by the current pipeline |
@@ -75,7 +75,7 @@ CONDA_ENV="${CONDA_ENV:-bkms}"     # the env built by setup/build_env.sh
 ```
 
 The scripts find conda with `conda info --base`, so `conda` must be on `PATH` (it is after `conda init`).
-You can also pass the env per run: `CONDA_ENV=bkms bash submit/bash/e0_train.sh Video_Games`.
+You can also pass the env per run: `CONDA_ENV=bkms bash submit/bash/exp0_train.sh Video_Games`.
 `CONDA_ENV` is empty in the repo, so a job stops with a message until it is set.
 
 **Slurm.** Each script in `submit/slurm/` has `#SBATCH` lines set for our cluster. Change these to match yours:
@@ -87,7 +87,7 @@ You can also pass the env per run: `CONDA_ENV=bkms bash submit/bash/e0_train.sh 
 | `--gres=gpu:1` | training only | Retrieval and analysis jobs use CPU only |
 | `--cpus-per-task` | 2 (training, analysis), 8 (retrieval) | Retrieval builds the index with 8 threads, then searches with 1 |
 
-Logs go to `logs/<jobid>_<jobname>_{out,error}.log`, outputs to `outputs/<jobid>/`.
+Logs go to `logs/<jobid>_<jobname>_{out,error}.log`, outputs to `outputs/<jobid>/<Category>/`.
 
 **CUDA.** Only training uses the GPU. Our nodes have driver 550 (CUDA 12.4), so `build_env.sh` installs the cu124
 build of torch. With a different driver, change the torch line in `setup/build_env.sh`
@@ -105,32 +105,49 @@ Training uses only torch, retrieval only faiss, analysis only pandas.
 
 Run from the repo root. Steps in order:
 
-| Step | What it does | Job script | Arguments |
-|------|--------------|------------|-----------|
-| E0 | Train BPR: tune lr × reg on valid, refit on train+valid, test HR@10, save embeddings | `e0_train.sh` | `<Category>` |
-| E1 | RQ1/RQ2: inner product vs L2-reduced HNSW × efSearch, B=1 and B=20, plus exact | `e1_geometry.sh` | `<Category>` |
-| E3 | RQ3: prefetch size B ∈ {1,2,4,5,10,20} × efSearch, L2-reduced HNSW plus exact | `e3_prefetch.sh` | `<Category>` |
-| E4 | RQ3/RQ4: per strategy, the smallest efSearch reaching a quality level; cumulative cost, crossover page, expected cost | `e4_cost.sh` | `outputs/<E1 or E3 run> <quality>` |
+| Step | What it does | Job script | Python script |
+|------|--------------|------------|---------------|
+| E0 | Train BPR: tune lr × reg on valid, refit on train+valid, test HR@10, save embeddings | `exp0_train.sh` | `exp0_train.py` |
+| E1 | RQ1/RQ2: inner product vs L2-reduced HNSW × efSearch, B=1 and B=20, plus exact | `exp1_geometry.sh` | `exp1_geometry.py` |
+| E2 | RQ1: quality by page depth. No run of its own: computed from the E1 output | — | — |
+| E3 | RQ3: prefetch size B ∈ {1,2,4,5,10,20} × efSearch, L2-reduced HNSW plus exact | `exp3_prefetch.sh` | `exp3_prefetch.py` |
+| E4 | RQ3/RQ4: per strategy, the smallest efSearch reaching a quality level; cumulative cost, crossover page, expected cost | `exp4_cost.sh` | `exp4_cost.py` |
+| E5 | Keep the first fetch at the ef E4 picked for quality 0.99 and lower efSearch on refills only; HR, score ratio and cost vs the unchanged config | `exp5_page_ef.sh` | `exp5_page_ef.py` |
+| — | Gather E1, E3 and E4 into `results/` by RQ and write the node specs to `results/hardware.md` | `collect_results.sh` | `collect_results.py` |
+
+To run E1 → E3 → E4 → E5 → `results/` in one go, with the embeddings already in place (E0 or `setup/download_embeddings.sh`):
 
 ```bash
-sbatch submit/slurm/e0_train.sh Video_Games        # with Slurm
-bash submit/bash/e0_train.sh Video_Games           # without Slurm
-python scripts/train_bpr.py Video_Games      # or the Python script directly (cost: --quality <q>)
+bash submit/slurm/run_all.sh    # submits the four jobs, each starting after the previous one succeeds
+bash submit/bash/run_all.sh     # without Slurm: runs them one after another in this shell
 ```
+
+E4 then analyzes only the E3 run, E5 reads its ef from that E4 output, and `collect_results` rebuilds
+`results/rq1_page_depth/` to `rq5_page_ef/`, `sources.csv` and the generated part of `hardware.md` from these runs. Each E0, E1, E3 and E5 run writes the
+node specs and library versions it ran with to `outputs/<jobid>/hardware.txt` (`setup/record_hardware.sh`).
+
+To run the steps one by one instead, run the job scripts in order, each after the previous one has finished.
+No arguments are needed:
+
+```bash
+sbatch submit/slurm/exp0_train.sh       # or: bash submit/bash/exp0_train.sh   (skip if you downloaded the models)
+sbatch submit/slurm/exp1_geometry.sh
+sbatch submit/slurm/exp3_prefetch.sh
+sbatch submit/slurm/exp4_cost.sh
+sbatch submit/slurm/exp5_page_ef.sh outputs/<E3 jobid>
+sbatch submit/slurm/collect_results.sh outputs/<E1 jobid> outputs/<E3 jobid> outputs/<E5 jobid>
+```
+
+- E0, E1 and E3 run all three categories one after another in one job, writing to `outputs/<jobid>/<Category>/`.
+  Pass category names to run only some: `sbatch submit/slurm/exp1_geometry.sh Books`.
+- E4 finds every run under `outputs/` that has `sessions.csv.gz` and no `quality_<q>/` yet, and analyzes it at
+  quality 0.95 and 0.99 (`QUALITIES="0.95 0.99"`). Pass run folders to analyze only those:
+  `sbatch submit/slurm/exp4_cost.sh outputs/<jobid>/Books`. Start E4 only after E1 and E3 have finished.
+- Run one job at a time on the timing node, so that searches do not compete for the CPU.
+- The Python scripts take one category: `python scripts/exp1_geometry.py Books --out outputs/<name>`.
 
 E0 needs a GPU. E1 and E3 read the embeddings E0 wrote to `data/embeddings/<Category>_bpr64_adam_s42_{U,V}.npy`.
 Quality is the mean cumulative overlap@200 with the exact ranking after 20 pages.
-
-`run_e3_e4.sh` runs E3 and then E4 at each quality level, for each category in turn
-(default: all three, `QUALITIES="0.95 0.99"`). E0 embeddings must exist.
-
-```bash
-bash submit/slurm/run_e3_e4.sh [Category ...] # submits a chain of jobs; each starts after the previous one succeeds
-bash submit/bash/run_e3_e4.sh [Category ...]  # runs the same steps one after another in the current shell
-```
-
-The chain keeps timing runs from overlapping on one node. If a Slurm job fails, the jobs after it stay pending
-(`DependencyNeverSatisfied`); cancel them with `scancel`.
 
 Wall time on our node (AMD EPYC 7543, RTX A6000):
 
@@ -154,12 +171,12 @@ They are not part of the pipeline above and write embeddings under a different n
 
 ## Results
 
-Each run writes to `outputs/<jobid>/`:
+Each run writes to `outputs/<jobid>/<Category>/` (runs before the rename used `outputs/<jobid>/`):
 
 | File | Contents |
 |------|----------|
 | `config.yml` | Settings of the run; the first line describes the experiment |
-| `results.csv`, `curve.csv` | E0: valid/test HR@10 per lr × reg, per-epoch loss and HR |
+| `results.csv`, `curve.csv`, `train_curve.png` | E0: valid/test HR@10 per lr × reg, per-epoch loss and HR, and their plot |
 | `checkpoints/bpr.pt` | E0: trained weights |
 | `summary.csv` | E1/E3: one row per (geometry, B, efSearch): overlap, score ratio, HR, session time, ndis, under-filled pages (E3 also: first-page time, session memory) |
 | `sessions.csv.gz` | E1/E3: one row per (config, user, page). Raw data |
@@ -169,5 +186,12 @@ Each run writes to `outputs/<jobid>/`:
 `results/` keeps what the report uses:
 
 - `results/rq_log.md`: hypothesis, evaluation and status for each RQ, with the numbers and the run they came from
-- `results/<category>/`: copies of the E0/E1/E3 summary tables, figures and cost tables (`quality_<q>/` from the E1 run, `e3_quality_<q>/` from the E3 run), with `sources.txt` naming the runs
-- `results/hardware.md`: hardware and library versions
+- `results/model/`: E0 tables and `train_log.md` (training runs, chosen hyperparameters, HR)
+- `results/rq1_page_depth/`, `results/rq2_geometry/`: E1 tables and figures
+- `results/rq3_crossover/`: E3 and E4 tables (picked configs, crossover, cumulative cost, matched pairs) and figures
+- `results/rq4_strategy/`: expected cost per p, and `best_strategy.csv` (cheapest and runner-up per category, quality and p)
+- `results/rq5_page_ef/`: E5 tables (per config HR, score ratio, paired difference vs baseline with CI, saving; picked config per B; expected cost) and figures
+- `results/sources.csv`: the run and node each folder comes from
+  Tables have a `category` column (and `quality_target` for E4); figure names end with the category.
+- `results/hardware.md`: hardware and library versions. The part between the `collect_results` markers is generated;
+  the rest is written by hand

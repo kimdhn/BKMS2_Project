@@ -1,7 +1,0 @@
-source runs (outputs/<jobid>/)
-E0 train_bpr: 296531 (n02) -> e0_*
-E1 rq2_geometry: 948193 (GSDS b29) -> e1_*, cum_overlap_vs_*.png, overlap_by_page.png
-cost_at_quality on E1: 948193/quality_{0.95,0.99} -> quality_{0.95,0.99}/
-E3 rq3_prefetch: 944859 (GSDS b29) -> e3_*
-cost_at_quality on E3: 944859/quality_{0.95,0.99} -> e3_quality_{0.95,0.99}/
-replaced 2026-12-05: E1 296532 (n02). same quality values, different ms. the n02 files are in git history (6d1410c)

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# E5: 첫 검색은 E4가 품질 0.99로 고른 efSearch, 보충 검색만 efSearch를 낮춘다 (L2 HNSW, B ∈ {1,2,4,5,10}, 20페이지).
+#     faiss CPU, 검색은 단일 스레드 (인덱스 빌드만 8 스레드). E3 run에 E4 결과(quality_0.99/)가 있어야 한다.
+# 사용: bash submit/bash/exp5_page_ef.sh outputs/<E3 run> [Category ...]   (repo 루트에서). sbatch 버전: submit/slurm/exp5_page_ef.sh
+# 출력 outputs/$JOB_ID/ (기본 local_<시각>), 로그 logs/<JOB_ID>_exp5_page_ef_{out,error}.log (터미널에도 출력)
+set -euo pipefail
+JOB_ID="${JOB_ID:-local_$(date +%Y%m%d_%H%M%S)}"
+cd "$(dirname "$0")/../.."
+source setup/env.sh
+exec > >(tee "logs/${JOB_ID}_exp5_page_ef_out.log") 2> >(tee "logs/${JOB_ID}_exp5_page_ef_error.log" >&2)
+E3="${1:?usage: <script> outputs/<E3 run> [Category ...]}"; shift
+OUT="outputs/$JOB_ID"
+bash setup/record_hardware.sh "$OUT"          # 노드 사양 → $OUT/hardware.txt
+
+# 카테고리를 주지 않으면 세 카테고리를 차례대로 돈다. 출력은 $OUT/<Category>/
+[ $# -gt 0 ] || set -- Video_Games Beauty_and_Personal_Care Books
+for CATEGORY in "$@"; do
+  python scripts/exp5_page_ef.py "$CATEGORY" --e3 "$E3/$CATEGORY" --quality 0.99 --out "$OUT/$CATEGORY"
+done

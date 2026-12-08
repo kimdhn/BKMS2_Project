@@ -3,7 +3,7 @@
 # 사용: bash setup/download_embeddings.sh [Category ...]   (repo 루트에서, 기본: 세 카테고리 전부)
 # 이미 받은 파일은 건너뛰고, 중간에 끊긴 파일은 이어 받는다.
 set -euo pipefail
-TAG=bpr64_adam_s42      # Release 태그 = 임베딩 이름의 태그 (scripts/train_bpr.py의 TAG)
+TAG=bpr64_adam_s42      # Release 태그 = 임베딩 이름의 태그 (scripts/exp0_train.py의 TAG)
 BASE=https://github.com/kimdhn/BKMS2_Project/releases/download/$TAG
 OUT=data/embeddings
 mkdir -p "$OUT"
