@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E5: 첫 검색은 E4가 품질 0.99로 고른 efSearch, 보충 검색만 efSearch를 낮춘다 (L2 HNSW, B ∈ {1,2,4,5,10}, 20페이지).
+# E5: 첫 검색은 정확하게 (L2: E4가 품질 0.99로 고른 efSearch, IP: 1024), 보충 검색만 efSearch를 낮춘다 (L2·IP HNSW, B ∈ {1,2,4,5,10}, 20페이지).
 #     faiss CPU, 검색은 단일 스레드 (인덱스 빌드만 8 스레드). E3 run에 E4 결과(quality_0.99/)가 있어야 한다.
 # 사용: sbatch submit/slurm/exp5_page_ef.sh outputs/<E3 jobid> [Category ...]   (repo 루트에서). Slurm 없이: bash submit/bash/exp5_page_ef.sh
 #SBATCH --job-name=exp5_page_ef

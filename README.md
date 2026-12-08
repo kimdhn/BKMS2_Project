@@ -112,7 +112,7 @@ Run from the repo root. Steps in order:
 | E2 | RQ1: quality by page depth. No run of its own: computed from the E1 output | — | — |
 | E3 | RQ3: prefetch size B ∈ {1,2,4,5,10,20} × efSearch, L2-reduced HNSW plus exact | `exp3_prefetch.sh` | `exp3_prefetch.py` |
 | E4 | RQ3/RQ4: per strategy, the smallest efSearch reaching a quality level; cumulative cost, crossover page, expected cost | `exp4_cost.sh` | `exp4_cost.py` |
-| E5 | Keep the first fetch at the ef E4 picked for quality 0.99 and lower efSearch on refills only; HR, score ratio and cost vs the unchanged config | `exp5_page_ef.sh` | `exp5_page_ef.py` |
+| E5 | Keep the first fetch accurate (L2: the ef E4 picked for quality 0.99, IP: 1024) and lower efSearch on refills only, L2 and IP HNSW; HR, score ratio and cost vs the unchanged config | `exp5_page_ef.sh` | `exp5_page_ef.py` |
 | — | Gather E1, E3 and E4 into `results/` by RQ and write the node specs to `results/hardware.md` | `collect_results.sh` | `collect_results.py` |
 
 To run E1 → E3 → E4 → E5 → `results/` in one go, with the embeddings already in place (E0 or `setup/download_embeddings.sh`):

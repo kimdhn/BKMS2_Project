@@ -4,7 +4,7 @@
 #   1. exp1_geometry   세 카테고리 (E1, E2는 E1 출력으로 계산)     → outputs/local_<시각>_e1/<Category>/, hardware.txt
 #   2. exp3_prefetch   세 카테고리                                   → outputs/local_<시각>_e3/<Category>/, hardware.txt
 #   3. exp4_cost       E3 run, 품질 QUALITIES                        → outputs/local_<시각>_e3/<Category>/quality_<q>/
-#   4. exp5_page_ef    E4가 0.99로 고른 ef를 첫 검색에 쓰고 보충 검색 ef만 낮춤 → outputs/local_<시각>_e5/<Category>/, hardware.txt
+#   4. exp5_page_ef    첫 검색은 정확하게, 보충 검색 ef만 낮춤 (L2·IP) → outputs/local_<시각>_e5/<Category>/, hardware.txt
 #   5. collect_results E1·E3·E4·E5 → results/rq1~rq5, sources.csv, hardware.md
 # 사용: bash submit/bash/run_all.sh   (repo 루트에서, 인자 없음). sbatch 버전: submit/slurm/run_all.sh
 #       QUALITIES="0.95 0.99" (기본) 로 품질 기준을 바꾼다. E5가 쓰므로 0.99는 빼지 않는다.

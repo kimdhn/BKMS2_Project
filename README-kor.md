@@ -108,7 +108,7 @@ repo 루트에서 실행한다. 순서:
 | E2 | RQ1: 페이지 깊이별 품질. 따로 돌리지 않고 E1 출력으로 계산 | — | — |
 | E3 | RQ3: prefetch 크기 B ∈ {1,2,4,5,10,20} × efSearch, L2 변환 HNSW + exact | `exp3_prefetch.sh` | `exp3_prefetch.py` |
 | E4 | RQ3/RQ4: 전략마다 품질 기준을 넘는 최소 efSearch, 누적 비용, crossover 페이지, 기대 비용 | `exp4_cost.sh` | `exp4_cost.py` |
-| E5 | 첫 검색은 E4가 품질 0.99로 고른 ef 그대로, 보충 검색만 efSearch를 낮춤. 바꾸지 않은 설정과 HR, 점수 비율, 비용 비교 | `exp5_page_ef.sh` | `exp5_page_ef.py` |
+| E5 | 첫 검색은 정확하게 (L2: E4가 품질 0.99로 고른 ef, IP: 1024), 보충 검색만 efSearch를 낮춤. 바꾸지 않은 설정과 HR, 점수 비율, 비용 비교 | `exp5_page_ef.sh` | `exp5_page_ef.py` |
 | — | E1, E3, E4 결과를 RQ별로 `results/`에 모으고, 노드 사양을 `results/hardware.md`에 기록 | `collect_results.sh` | `collect_results.py` |
 
 임베딩이 준비돼 있으면 (E0 또는 `setup/download_embeddings.sh`) E1 → E3 → E4 → E5 → `results/` 수합을 한 번에 돌릴 수 있다.
