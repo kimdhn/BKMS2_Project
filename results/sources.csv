@@ -1,0 +1,13 @@
+results,category,experiment,run,node,files
+"rq1_page_depth/, rq2_geometry/",Video_Games,E1,956846,b29,"outputs/956846/Video_Games/: summary.csv, *.png"
+"rq1_page_depth/, rq2_geometry/",Beauty_and_Personal_Care,E1,956846,b29,"outputs/956846/Beauty_and_Personal_Care/: summary.csv, *.png"
+"rq1_page_depth/, rq2_geometry/",Books,E1,956846,b29,"outputs/956846/Books/: summary.csv, *.png"
+rq3_crossover/,Video_Games,E3,956847,b29,"outputs/956847/Video_Games/: summary.csv, quality_vs_time.png"
+"rq3_crossover/, rq4_strategy/",Video_Games,E4,956847,-,"outputs/956847/Video_Games/quality_{0.95,0.99}/"
+rq3_crossover/,Beauty_and_Personal_Care,E3,956847,b29,"outputs/956847/Beauty_and_Personal_Care/: summary.csv, quality_vs_time.png"
+"rq3_crossover/, rq4_strategy/",Beauty_and_Personal_Care,E4,956847,-,"outputs/956847/Beauty_and_Personal_Care/quality_{0.95,0.99}/"
+rq3_crossover/,Books,E3,956847,b29,"outputs/956847/Books/: summary.csv, quality_vs_time.png"
+"rq3_crossover/, rq4_strategy/",Books,E4,956847,-,"outputs/956847/Books/quality_{0.95,0.99}/"
+rq5_page_ef/,Video_Games,E5,957434,b29,"outputs/957434/Video_Games/: summary.csv, picked.csv, expected_cost.csv, quality_vs_time.png"
+rq5_page_ef/,Beauty_and_Personal_Care,E5,957434,b29,"outputs/957434/Beauty_and_Personal_Care/: summary.csv, picked.csv, expected_cost.csv, quality_vs_time.png"
+rq5_page_ef/,Books,E5,957434,b29,"outputs/957434/Books/: summary.csv, picked.csv, expected_cost.csv, quality_vs_time.png"
